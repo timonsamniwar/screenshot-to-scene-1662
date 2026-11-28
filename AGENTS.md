@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep safety state in a shared provider and persist device-only preferences, trip state and evidence in IndexedDB; this frontend must not imply remote alert delivery.
+- Render Leaflet through a lazy browser-only component, with shared map data in a browser-safe module; SSR must never import Leaflet directly.
+- Use one preview-guarded PWA registration module and generated Workbox worker; offline caching must not interfere with editor previews.
+- Keep emergency calling available without location permission; require a real GPS fix before activating commute tracking.

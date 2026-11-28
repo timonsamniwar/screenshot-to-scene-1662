@@ -1,0 +1,45 @@
+import { Link, useRouterState } from '@tanstack/react-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { evaluate } from 'mathjs';
+import { ShieldCheck, LayoutDashboard, MapPin, HeartHandshake, Settings, ChevronRight, Phone, Calculator, ArrowUpRight, Bell, X, Mic, ShieldAlert, PhoneOff, Check, Download, WifiOff } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useSafety } from './safety-provider';
+import { HELPLINES } from '@/lib/safety';
+import { registerOfflineApp } from '@/lib/pwa';
+
+const nav = [{ to: '/', label: 'Overview', hi: 'अवलोकन', icon: LayoutDashboard }, { to: '/commute', label: 'Safe commute', hi: 'सुरक्षित यात्रा', icon: MapPin }, { to: '/protection', label: 'My protection', hi: 'मेरी सुरक्षा', icon: ShieldCheck }, { to: '/support', label: 'Support nearby', hi: 'नज़दीकी सहायता', icon: HeartHandshake }, { to: '/settings', label: 'Settings', hi: 'सेटिंग्स', icon: Settings }] as const;
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+export function AppShell({ children }: { children: ReactNode }) {
+  const s = useSafety(); const hi = s.prefs.language === 'hi';
+  const pathname = useRouterState({ select: state => state.location.pathname });
+  const [install, setInstall] = useState<InstallPrompt | null>(null);
+  const [notice, setNotice] = useState(false);
+  const [cancelPin, setCancelPin] = useState('');
+  useEffect(() => { void registerOfflineApp().catch(() => {}); const handler = (e: Event) => { e.preventDefault(); setInstall(e as InstallPrompt); }; window.addEventListener('beforeinstallprompt',handler); return () => window.removeEventListener('beforeinstallprompt',handler); }, []);
+  if (s.disguise) return <CalculatorCover />;
+  return <div className="app-layout">
+    <aside className="sidebar">
+      <Link to="/" className="brand"><span className="brand-icon"><ShieldCheck /></span><span>SHEild<span className="brand-caption">YOUR EVERYDAY SAFETY</span></span></Link>
+      <div className="sidebar-rule" /><span className="nav-heading">YOUR SAFE SPACE</span>
+      <nav>{nav.map(item => <Button key={item.to} asChild variant="ghost" className={`nav-link ${pathname === item.to ? 'active' : ''}`}><Link to={item.to}><item.icon size={19}/>{hi ? item.hi : item.label}{pathname === item.to && <ChevronRight className="nav-chevron" />}</Link></Button>)}</nav>
+      <div className="sidebar-bottom"><div className="sidebar-message"><span className="mini-shield"><ShieldCheck /></span><h3>A little peace of mind.<br/>Wherever you go.</h3><p>Your safety, your pace.<br/>We’re right here with you.</p><span className="decorative-line" /></div><Button variant="outline" className="install-button" onClick={async () => { if (install) { await install.prompt(); setInstall(null); } else s.setMessage('Install from your browser’s menu: Add to Home Screen. Offline reopening is available after publishing and visiting once.'); }}><Download />Install SHEild<ArrowUpRight /></Button><div className="sidebar-foot"><span className="status-dot"/>Made for women. Built with care.</div></div>
+    </aside>
+    <div className="app-main"><header className="topbar"><div className="mobile-brand"><ShieldCheck /> SHEild</div><div className="topbar-title">{nav.find(n => n.to === pathname)?.label ?? 'Your safe space'}</div><div className="topbar-actions"><span className={`connection ${!s.online ? 'offline' : ''}`}><span className="status-dot"/>{s.online ? 'You’re connected' : 'Offline · on-device mode'}</span><Button variant="ghost" className="language-button" onClick={() => s.updatePrefs({ language: hi ? 'en' : 'hi' })}><span className={!hi ? 'selected-language' : ''}>EN</span><span className="language-divider">/</span><span className={hi ? 'selected-language' : ''}>हिंदी</span></Button><Button variant="ghost" size="icon" aria-label="Notifications" onClick={() => setNotice(!notice)}><Bell size={19}/></Button><Link to="/settings" className="profile-circle" aria-label="Your settings">S</Link></div></header>
+      {notice && <div className="notification-panel"><strong>You’re in control.</strong><p>{s.tripEnd ? 'Your commute timer is running. Keep SHEild open.' : 'No active commute. Set your timer before you head out.'}</p></div>}
+      {!s.online && <div className="offline-banner"><WifiOff size={16}/>Offline: saved contacts, timer and local GPS are available. SMS requires cellular service and confirmation.</div>}
+      <main className="page-content">{children}</main>
+      <footer className="page-footer"><ShieldCheck size={15}/><span>Your safety belongs to you.</span><span>SHEild · A women’s safety companion</span></footer>
+    </div>
+    <div className="helpline-bar"><div className="helpline-heading"><Phone size={17}/><span>HELP IS ONE CALL AWAY</span></div>{HELPLINES.map(h => <a key={h.number} href={`tel:${h.number}`}><span className="helpline-number">{h.number}</span><span>{hi ? h.hi : h.label}</span><ArrowUpRight size={14}/></a>)}<span className="helpline-note">Free · India helplines</span></div>
+    <nav className="mobile-nav">{nav.map(n => <Link key={n.to} to={n.to} className={pathname === n.to ? 'active' : ''}><n.icon size={20}/><span>{hi ? n.hi : n.label.replace('Safe ', '').replace('My ', '').replace(' nearby','')}</span></Link>)}</nav>
+    {s.message && <div className="message-toast" role="status"><span>{s.message}</span><Button variant="ghost" size="icon" onClick={() => s.setMessage('')} aria-label="Dismiss message"><X/></Button></div>}
+    {s.alert !== 'idle' && <div className="modal-backdrop"><section className="safety-modal" role="dialog" aria-modal="true" aria-label="Emergency alert"><span className="alert-icon"><ShieldAlert/></span><span className="eyebrow">{s.alert === 'countdown' ? 'SAFETY CHECK-IN' : 'LOCAL ALERT ACTIVE'}</span><h2>{s.alert === 'countdown' ? 'ARE YOU SAFE?' : 'LET’S GET YOU HELP.'}</h2>{s.alert === 'countdown' ? <><div className="countdown-number">{s.countdown}<span>seconds to cancel</span></div><p>No alert has been sent. Cancel below if you’re safe.</p></> : <p>GPS logging is active while this page stays open. No messages have been sent automatically.</p>}<Button size="lg" className="full-button" onClick={s.cancel}><Check/>{hi ? 'मैं सुरक्षित हूँ' : 'I’m safe — cancel alert'}</Button>{s.prefs.pin && <div className="pin-cancel"><input aria-label="Cancel PIN" placeholder="Your safety PIN" type="password" value={cancelPin} onChange={e => { setCancelPin(e.target.value); if (e.target.value === s.prefs.pin) { s.cancel(); setCancelPin(''); } }}/></div>}<Button variant="outline" className="full-button" onClick={s.toggleVoice}><Mic/>{s.listening ? 'Listening…' : 'Voice cancel'}</Button><a className="emergency-call" href="tel:112"><Phone/>Call 112 now</a>{s.alert === 'active' && <><a className="sms-link" href={`sms:${s.prefs.contacts.map(c => c.phone).join(',')}?body=${encodeURIComponent(s.sms)}`}>Open SMS with location</a><p className="small-note">You must confirm sending. Airplane mode cannot send SMS.</p><Button variant="outline" onClick={() => void s.toggleRecording()}>{s.recording ? 'Stop & save audio' : 'Record evidence'}</Button></>}</section></div>}
+    {s.fakeCall && <FakeCall />}
+  </div>;
+}
+function CalculatorCover() {
+  const s = useSafety(); const [value, setValue] = useState('0'); const taps = useRef({ time: 0, count: 0 });
+  const press = (key: string) => { if (key === 'AC') { setValue('0'); return; } if (key === '⌫') { setValue(v => v.slice(0,-1) || '0'); return; } if (key === '=') { if (s.prefs.pin && value === s.prefs.pin) { s.setDisguise(false); return; } try { if (!/^[\d.+\-*/()% ]+$/.test(value)) throw new Error(); setValue(String(evaluate(value))); } catch { setValue('Error'); } return; } setValue(v => v === '0' || v === 'Error' ? key : v + key); };
+  return <div className="calculator-screen"><div className="calculator"><h1 onClick={() => { const now = Date.now(); taps.current.count = now-taps.current.time < 450 ? taps.current.count+1 : 1; taps.current.time = now; if (taps.current.count === 5) { s.trigger(); s.setDisguise(false); } }}>Calculator</h1><output>{value}</output><div className="calculator-grid">{['AC','⌫','%','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','(', '='].map(key => <Button key={key} variant="ghost" className={key === '=' ? 'calculator-equals' : ''} onClick={() => press(key)}>{key === '*' ? '×' : key === '/' ? '÷' : key}</Button>)}</div></div></div>;
+}
+function FakeCall() { const s = useSafety(); const [answered, setAnswered] = useState(false); return <div className="fake-call" role="dialog" aria-label="Simulated incoming call"><span>{answered ? 'Connected · simulated call' : 'Incoming call · simulated'}</span><div className="caller-avatar">M</div><h2>Mom</h2><p>Mobile</p><div className="fake-call-actions"><Button variant="destructive" size="icon" aria-label="Decline call" onClick={() => s.setFakeCall(false)}><PhoneOff/></Button>{!answered && <Button size="icon" aria-label="Answer call" onClick={() => setAnswered(true)}><Phone/></Button>}</div></div>; }
